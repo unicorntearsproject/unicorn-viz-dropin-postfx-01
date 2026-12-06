@@ -4,7 +4,7 @@ Loads post-process effects from effects/ and applies one active effect globally.
 """
 from __future__ import annotations
 
-__version__ = '1.0.0-rc.3'
+__version__ = '1.0.0-rc.4'
 
 import logging
 import importlib.util
@@ -56,6 +56,7 @@ SceneRotation = _load_effect_class('scene_rotation.py', 'SceneRotation')
 SmokeBubbles = _load_effect_class('smoke_bubbles.py', 'SmokeBubbles')
 TimeScrambleWarp = _load_effect_class('time_scramble_warp.py', 'TimeScrambleWarp')
 TemporalFeedbackTrail = _load_effect_class('temporal_feedback.py', 'TemporalFeedbackTrail')
+StrengthFade = _load_effect_class('strength_fade.py', 'StrengthFade')
 
 log = logging.getLogger(__name__)
 
@@ -201,6 +202,7 @@ class PostFxController:
 
         # ── Scene-rotation continuous pass (ctrl+scroll driven) ─────────
         self._scene_rotation = SceneRotation(ctx, width, height)
+        self._strength_fade = StrengthFade(ctx, width, height)
         self._rot_angle: float = 0.0
         self._rot_active: bool = False
         self._rot_idle_t: float = 0.0
@@ -469,7 +471,9 @@ class PostFxController:
         """Apply active post-fx passes into dst_fbo.
 
         Execution order when multiple passes are active:
-          1. Slot one-shot → internal _hue_fbo
+          1. Slot one-shot (rendered into _chain_fbo, then faded over the
+             source by strength unless the effect sets FADES_WITH_STRENGTH)
+             → internal _hue_fbo
           2. Hue shift (if active) → _chain_fbo after a slot, else _hue_fbo
           3. Scene rotation (if active)
         When only one pass is active it writes directly to dst_fbo.  No pass
@@ -498,7 +502,16 @@ class PostFxController:
             duration = self._slot_hit_duration.get(self._active_slot, self._hit_duration)
             strength = max(0.0, min(1.0, self._active_t / max(1e-6, duration)))
             slot_dst = self._hue_fbo if (hue_running or rot_running) else dst_fbo
-            self._active_effect.apply(src_tex, slot_dst, dt, bass, mid, treble, beat, strength)
+            if getattr(self._active_effect, 'FADES_WITH_STRENGTH', False):
+                self._active_effect.apply(src_tex, slot_dst, dt, bass, mid, treble, beat, strength)
+            else:
+                # Hits fade to the source as strength reaches 0 (audit
+                # 2026-11-27 P2-2).  _chain_fbo is free here: the hue pass
+                # writes it only after this fade has read it.
+                self._active_effect.apply(src_tex, self._chain_fbo, dt, bass, mid, treble, beat, strength)
+                self._strength_fade.apply(
+                    src_tex, self._chain_fbo.color_attachments[0], slot_dst, strength,
+                )
             self._active_t = max(0.0, self._active_t - dt)
             if self._active_t <= 0.0:
                 log.debug('Post FX completed: slot=%d name=%s', self._active_slot, self.active_name)
@@ -517,7 +530,10 @@ class PostFxController:
             self._hue_shift.apply(hue_src, hue_dst, dt, bass, mid, treble, beat, hue_strength)
             self._hue_idle_t = max(0.0, self._hue_idle_t - dt)
             if self._hue_idle_t <= 0.0:
+                # The pass has faded back to the source; the next wheel notch
+                # starts from zero instead of jumping to the old offset.
                 self._hue_active = False
+                self._hue_offset = 0.0
                 log.debug('Hue shift expired (idle timeout)')
 
         if rot_running:
@@ -533,6 +549,7 @@ class PostFxController:
             self._rot_idle_t = max(0.0, self._rot_idle_t - dt)
             if self._rot_idle_t <= 0.0:
                 self._rot_active = False
+                self._rot_angle = 0.0
                 log.debug('Scene rotation expired (idle timeout)')
 
         return True
@@ -555,6 +572,7 @@ class PostFxController:
             log.warning('Post FX hue FBO resize failed: %s', exc)
         self._hue_shift.resize(width, height)
         self._scene_rotation.resize(width, height)
+        self._strength_fade.resize(width, height)
         for effect in self._effects.values():
             try:
                 effect.resize(width, height)
@@ -572,6 +590,7 @@ class PostFxController:
         try:
             self._hue_shift.destroy()
             self._scene_rotation.destroy()
+            self._strength_fade.destroy()
             for fbo in (self._hue_fbo, self._chain_fbo):
                 fbo.color_attachments[0].release()
                 fbo.release()

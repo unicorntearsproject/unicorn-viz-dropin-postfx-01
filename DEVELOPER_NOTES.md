@@ -12,6 +12,10 @@ All post FX in this drop-in are **one-shot bursts**, not latched toggles:
 - Strength envelope: 1.0 at trigger, fades to 0.0 at expiration
 - Controller calls `effect.apply(... strength)` where `0 ≤ strength ≤ 1`
 - Effects use `strength` to scale their intensity over the burst lifetime
+- The controller guarantees the fade: it renders the effect into a scratch
+  buffer and blends it over the source by `strength`
+  (`effects/strength_fade.py`).  An effect that already ends in
+  `mix(src, col, strength)` sets `FADES_WITH_STRENGTH = True` to skip that pass
 
 **Why this works:**
 - Feels responsive and intentional
@@ -76,8 +80,12 @@ This preserves blacks and whites while punching up mid-tones.
 // WRONG (inverted): dark at center, bright at edges
 float vig = smoothstep(1.06, 0.18, dot(uv, uv));
 
-// CORRECT: bright at center, dark at edges
+// ALSO WRONG when multiplied directly (the 1.0.0-rc.3 shipped form):
+// vig is 0 at the center, so c *= mix(1.0, vig, k) darkens the CENTER.
 float vig = smoothstep(0.12, 0.95, dot(uv, uv));
+
+// CORRECT (1.0.0-rc.4): darken by (1 - vig): bright center, dark edges
+c *= mix(1.0, 1.0 - vig, clamp(uVignette, 0.0, 1.0));
 ```
 
 Always test vignette visually; the math can be counterintuitive.

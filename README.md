@@ -1,6 +1,6 @@
 # postfx-01
 
-**Version 1.0.0-rc.3**
+**Version 1.0.0-rc.4**
 
 
 System-level post-process drop-in stack for Unicorn Viz.
@@ -61,6 +61,7 @@ latched toggles.
 
 ## Changelog
 
+- **1.0.0-rc.4** — Every slot hit now fades to the source image as its strength runs to 0, instead of ending with a hard cut (nine of ten slots ended 6-81/255 away from the source; now under 1.1). Lens Distortion + Vignette darkens the edges instead of the center (white frame: center 65 → 255, corner 144 → 177). Ctrl+wheel rotation keeps proportions on wide screens (a circle no longer turns into an oval). After the 3 s idle timeout the next wheel notch starts from zero instead of jumping back to the old hue or angle (audit 2026-11-27 P2-2, P2-3, P3-1, P3-2).
 - **1.0.0-rc.3** — Fix a slot hit combined with a wheel hue shift and a Ctrl+wheel rotation: the hue pass no longer reads the buffer it renders into (output was off by about half the color range); a second internal buffer is ping-ponged (audit 2026-11-27 P2-1).
 - **1.0.0-rc.2** — **Control Room panel (P2 of
   `docs/planning/control-room-drop-in-integration-plan-2026-09-05.md`).**

@@ -37,9 +37,11 @@ void main() {
 
     vec3 c = texture(tex, clamp(suv, 0.0, 1.0)).rgb;
 
-    // Vignette: strong at edges (high r2), fade to center (low r2).
+    // Vignette: vig rises from 0 at the center to the corners, so the
+    // darkening factor is (1 - vig): edges darken, the center keeps its
+    // brightness.  uVignette carries raw bass, so it is clamped.
     float vig = smoothstep(0.12, 0.95, dot(uv, uv));
-    c *= mix(1.0, vig, uVignette);
+    c *= mix(1.0, 1.0 - vig, clamp(uVignette, 0.0, 1.0));
 
     // slight edge contrast lift for punch
     c = mix(c, pow(c, vec3(0.92)), 0.18);

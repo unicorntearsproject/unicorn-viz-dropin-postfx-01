@@ -17,16 +17,19 @@ _FRAG = """
 uniform sampler2D tex;
 uniform float uAngle;
 uniform float uMix;
+uniform float uAspect;  // target width / height
 
 in vec2 v_uv;
 out vec4 fragColor;
 
 void main() {
-    vec2 p = v_uv - 0.5;
+    // Rotate in square (aspect-corrected) space so shapes keep their
+    // proportions; rotating raw UVs squashed a circle on 16:9.
+    vec2 p = (v_uv - 0.5) * vec2(uAspect, 1.0);
     float c = cos(uAngle);
     float s = sin(uAngle);
     vec2 pr = mat2(c, -s, s, c) * p;
-    vec2 uv = clamp(pr + 0.5, 0.0, 1.0);
+    vec2 uv = clamp(pr / vec2(uAspect, 1.0) + 0.5, 0.0, 1.0);
     vec3 src = texture(tex, v_uv).rgb;
     vec3 rot = texture(tex, uv).rgb;
     float m = clamp(uMix, 0.0, 1.0);
@@ -66,6 +69,7 @@ class SceneRotation:
         src_tex.use(location=0)
         self._pass.prog['tex'].value = 0
         self._pass.prog['uAngle'].value = float(self.angle)
+        self._pass.prog['uAspect'].value = dst_fbo.size[0] / max(1, dst_fbo.size[1])
         self._pass.prog['uMix'].value = max(0.0, min(1.0, float(strength) * self.blend))
         self._pass.vao.render(moderngl.TRIANGLE_STRIP)
 

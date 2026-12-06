@@ -23,6 +23,9 @@ class SmokeBubbles:
     """
 
     NAME = 'Smoke & Bubbles'
+    # Already ends in mix(src, col, strength): the controller skips its
+    # strength fade pass for this effect.
+    FADES_WITH_STRENGTH = True
 
     def __init__(self, ctx: moderngl.Context, width: int, height: int) -> None:
         self._ctx = ctx

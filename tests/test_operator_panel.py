@@ -25,7 +25,9 @@ PostFxController = ctrl_mod.PostFxController
 def ctx():
     moderngl = pytest.importorskip('moderngl')
     try:
-        c = moderngl.create_standalone_context()
+        # EGL: mixing the default backend with other test files' EGL
+        # contexts crashes the shared pytest process.
+        c = moderngl.create_standalone_context(require=330, backend='egl')
     except Exception as exc:  # pragma: no cover - environment dependent
         pytest.skip(f'no headless GL context: {exc}')
     yield c

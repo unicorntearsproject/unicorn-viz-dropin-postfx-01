@@ -2,7 +2,7 @@
 
 Owner: Drop-in Maintainers
 Status: active
-Last updated: 2026-05-24
+Last updated: 2026-12-05
 
 ## Purpose
 
@@ -17,7 +17,12 @@ Quick-hit slots:
 
 ## Runtime Behavior
 
-- Slot effects are one-shot bursts with per-slot duration.
+- Slot effects are one-shot bursts with per-slot duration.  Each hit fades
+  back to the source image as its strength runs from 1 to 0 (effects that do
+  not fade on their own are blended over the source by strength).
+- When the hue-shift or rotation idle timeout expires the offset resets to 0,
+  so the next wheel notch starts from an unshifted, unrotated frame.
+- Rotation is aspect-corrected: shapes keep their proportions at any angle.
 - Scroll-driven hue-shift and scene-rotation passes can run independently.
 - Active pass order is slot effect -> hue shift -> scene rotation.
 
