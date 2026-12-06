@@ -1,13 +1,9 @@
 """Multi-pass bloom post-process effect."""
 from __future__ import annotations
 
-import logging
-
 import moderngl
 
 from postfx_effects_base import FullscreenPass
-
-log = logging.getLogger(__name__)
 
 _BRIGHT_EXTRACT_FRAG = """
 #version 330
@@ -175,11 +171,6 @@ class MultiPassBloom:
         blur_radius = 1.5 + s * 1.2
         intensity = 1.8 + s * 3.5 + bass * 1.6 + beat * 1.2
         bw, bh = self._bright_fbo.size
-
-        log.debug(
-            'MultiPassBloom firing: strength=%.2f threshold=%.3f intensity=%.3f',
-            s, threshold, intensity,
-        )
 
         # Pass 1: bright extract at quarter resolution.
         self._bright_fbo.use()

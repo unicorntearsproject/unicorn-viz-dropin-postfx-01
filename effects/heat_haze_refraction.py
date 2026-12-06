@@ -1,13 +1,9 @@
 """Heat haze refraction post-process effect."""
 from __future__ import annotations
 
-import logging
-
 import moderngl
 
 from postfx_effects_base import FullscreenPass
-
-log = logging.getLogger(__name__)
 
 
 class HeatHazeRefraction:
@@ -98,7 +94,6 @@ void main() {
         self._pass.prog['uAmount'].value = amount
         self._pass.prog['uSpeed'].value = speed
         self._pass.vao.render(moderngl.TRIANGLE_STRIP)
-        log.debug('HeatHazeRefraction firing: strength=%.2f amount=%.4f speed=%.3f', s, amount, speed)
 
     def reset(self) -> None:
         """Keep time running; reset has no visible benefit for continuous noise."""

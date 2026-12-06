@@ -4,7 +4,7 @@ Loads post-process effects from effects/ and applies one active effect globally.
 """
 from __future__ import annotations
 
-__version__ = '1.0.0-rc.4'
+__version__ = '1.0.0-rc.5'
 
 import logging
 import importlib.util
@@ -413,6 +413,26 @@ class PostFxController:
         """Clear both continuous scroll-driven post-fx states."""
         self.clear_hue_shift()
         self.clear_rotation()
+
+    # Public setters for vj_api (audit 2026-11-27 P3-18), so core stops
+    # writing this controller's private fields.  Same semantics as core's
+    # current direct writes: absolute value, idle timer re-armed, no
+    # ``enabled`` check (unlike the wheel handlers above).
+    def set_hue_offset(self, value: float) -> None:
+        """Set the hue offset absolutely, clamped to [0, 1]."""
+        self._hue_offset = max(0.0, min(1.0, float(value)))
+        self._hue_idle_t = float(self._hue_idle_timeout or 3.0)
+        self._hue_active = True
+
+    def set_rotation_degrees(self, degrees: float) -> None:
+        """Set the scene rotation absolutely, in degrees."""
+        self._rot_angle = float(degrees) * 0.017453292519943295
+        self._rot_idle_t = float(self._rot_idle_timeout or 3.0)
+        self._rot_active = True
+
+    def slot_hit_duration(self, slot: int) -> float:
+        """Configured hit duration in seconds for ``slot``; 1.0 when it has none."""
+        return float(self._slot_hit_duration.get(int(slot), 1.0))
 
     @property
     def active_name(self) -> str:

@@ -5,13 +5,9 @@ post-fx hit, rather than an accidental side-effect of parameter slewing.
 """
 from __future__ import annotations
 
-import logging
-
 import moderngl
 
 from postfx_effects_base import FullscreenPass
-
-log = logging.getLogger(__name__)
 
 
 class TimeScrambleWarp:
@@ -119,7 +115,6 @@ void main() {
         amt = 0.28 + 0.62 * s + min(0.28, beat * 0.20 + treble * 0.10 + mid * 0.08 + bass * 0.06)
         self._pass.prog['uAmount'].value = amt
         self._pass.vao.render(moderngl.TRIANGLE_STRIP)
-        log.debug('TimeScrambleWarp firing: strength=%.2f amount=%.3f', s, amt)
 
     def resize(self, width: int, height: int) -> None:
         self._width = width
