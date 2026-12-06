@@ -1,6 +1,6 @@
 # postfx-01
 
-**Version 1.0.0-rc.2**
+**Version 1.0.0-rc.3**
 
 
 System-level post-process drop-in stack for Unicorn Viz.
@@ -61,6 +61,7 @@ latched toggles.
 
 ## Changelog
 
+- **1.0.0-rc.3** — Fix a slot hit combined with a wheel hue shift and a Ctrl+wheel rotation: the hue pass no longer reads the buffer it renders into (output was off by about half the color range); a second internal buffer is ping-ponged (audit 2026-11-27 P2-1).
 - **1.0.0-rc.2** — **Control Room panel (P2 of
   `docs/planning/control-room-drop-in-integration-plan-2026-09-05.md`).**
   Registers a full-width `postfx` panel on the shared `fx` page (one button

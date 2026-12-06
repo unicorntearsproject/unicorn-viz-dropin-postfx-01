@@ -4,7 +4,7 @@ Loads post-process effects from effects/ and applies one active effect globally.
 """
 from __future__ import annotations
 
-__version__ = '1.0.0-rc.2'
+__version__ = '1.0.0-rc.3'
 
 import logging
 import importlib.util
@@ -207,8 +207,14 @@ class PostFxController:
         self._rot_idle_timeout: float = float(self._cfg.get('rotation_timeout_s', 3.0) or 3.0)
         self._rot_step_rad: float = float(self._cfg.get('rotation_step_rad', 0.07) or 0.07)
 
-        # Internal FBO used when slot and hue passes both need to chain.
+        # Internal FBOs for chaining passes.  Two, ping-ponged: with slot, hue
+        # and rotation all active the hue pass reads _hue_fbo and writes
+        # _chain_fbo, because sampling the texture being rendered into is
+        # undefined in GL (audit 2026-11-27 P2-1).
         self._hue_fbo: moderngl.Framebuffer = ctx.framebuffer(
+            color_attachments=[ctx.texture((width, height), 4)]
+        )
+        self._chain_fbo: moderngl.Framebuffer = ctx.framebuffer(
             color_attachments=[ctx.texture((width, height), 4)]
         )
 
@@ -464,9 +470,10 @@ class PostFxController:
 
         Execution order when multiple passes are active:
           1. Slot one-shot → internal _hue_fbo
-          2. Hue shift (if active)
+          2. Hue shift (if active) → _chain_fbo after a slot, else _hue_fbo
           3. Scene rotation (if active)
-        When only one pass is active it writes directly to dst_fbo.
+        When only one pass is active it writes directly to dst_fbo.  No pass
+        ever samples the texture it renders into.
         """
         if not self.is_active():
             return False
@@ -499,7 +506,12 @@ class PostFxController:
 
         if hue_running:
             hue_src = self._hue_fbo.color_attachments[0] if slot_running else src_tex
-            hue_dst = self._hue_fbo if rot_running else dst_fbo
+            if not rot_running:
+                hue_dst = dst_fbo
+            elif slot_running:
+                hue_dst = self._chain_fbo
+            else:
+                hue_dst = self._hue_fbo
             hue_strength = max(0.0, min(1.0, self._hue_idle_t / max(1e-6, self._hue_idle_timeout)))
             self._hue_shift.hue_offset = self._hue_offset
             self._hue_shift.apply(hue_src, hue_dst, dt, bass, mid, treble, beat, hue_strength)
@@ -509,7 +521,9 @@ class PostFxController:
                 log.debug('Hue shift expired (idle timeout)')
 
         if rot_running:
-            if slot_running or hue_running:
+            if slot_running and hue_running:
+                rot_src = self._chain_fbo.color_attachments[0]
+            elif slot_running or hue_running:
                 rot_src = self._hue_fbo.color_attachments[0]
             else:
                 rot_src = src_tex
@@ -526,11 +540,15 @@ class PostFxController:
     def resize(self, width: int, height: int) -> None:
         self._width = width
         self._height = height
-        # Rebuild internal hue-chain FBO at new resolution.
+        # Rebuild internal chain FBOs at new resolution.
         try:
-            self._hue_fbo.color_attachments[0].release()
-            self._hue_fbo.release()
+            for fbo in (self._hue_fbo, self._chain_fbo):
+                fbo.color_attachments[0].release()
+                fbo.release()
             self._hue_fbo = self._ctx.framebuffer(
+                color_attachments=[self._ctx.texture((width, height), 4)]
+            )
+            self._chain_fbo = self._ctx.framebuffer(
                 color_attachments=[self._ctx.texture((width, height), 4)]
             )
         except Exception as exc:
@@ -554,8 +572,9 @@ class PostFxController:
         try:
             self._hue_shift.destroy()
             self._scene_rotation.destroy()
-            self._hue_fbo.color_attachments[0].release()
-            self._hue_fbo.release()
+            for fbo in (self._hue_fbo, self._chain_fbo):
+                fbo.color_attachments[0].release()
+                fbo.release()
         except Exception as exc:
             log.warning('Post FX hue resources destroy failed: %s', exc)
         for effect in self._effects.values():
